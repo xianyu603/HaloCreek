@@ -95,6 +95,7 @@ namespace HaloCreek.Infrastructure
             var dialog = new Window
             {
                 Title = title,
+                Icon = _owner.Icon,
                 Width = 520,
                 SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -144,6 +145,7 @@ namespace HaloCreek.Infrastructure
             var dialog = new Window
             {
                 Title = title,
+                Icon = _owner.Icon,
                 Width = 640,
                 SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,

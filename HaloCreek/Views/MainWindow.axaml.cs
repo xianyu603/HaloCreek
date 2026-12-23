@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Platform;
 
@@ -9,6 +10,13 @@ namespace HaloCreek.Views
         public MainWindow()
         {
             InitializeComponent();
+            var version = typeof(MainWindow).Assembly
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (!string.IsNullOrEmpty(version))
+            {
+                Title += $" v{version.Split('+')[0]}";
+            }
+
             Icon = new WindowIcon(AssetLoader.Open(new Uri(AppIconResource)));
         }
 
