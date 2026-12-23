@@ -1,16 +1,8 @@
 name: GitHub Pages
 
 on:
+  # The local 123 Cloud publisher dispatches this after updating DOWNLOADS_JSON.
   workflow_dispatch:
-  push:
-    branches:
-      - master
-    paths:
-      - ".github/workflows/pages.yml"
-      - "pages/**"
-      - "scripts/install.ps1"
-      - "scripts/install_cn.ps1"
-      - "scripts/validate_downloads.ps1"
 
 permissions:
   contents: read
