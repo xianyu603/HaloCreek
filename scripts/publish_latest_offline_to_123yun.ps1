@@ -16,7 +16,7 @@ param(
 
     [string]$WorkDir = ".HaloCreek/latest-offline-release",
 
-    [string]$PagesDownloadsPath = "pages/downloads.json"
+    [string]$PagesDownloadsPath = ".HaloCreek/latest-offline-release/downloads.json"
 )
 
 Set-StrictMode -Version Latest
@@ -124,7 +124,7 @@ function Get-GitHubProxyUri {
 }
 
 function Invoke-GitHubApi {
-    param([string]$Uri)
+    param([string]$Uri, [string]$Method = "GET", [hashtable]$Body)
 
     $headers = @{
         "Accept"               = "application/vnd.github+json"
@@ -138,6 +138,11 @@ function Invoke-GitHubApi {
     $invokeArgs = @{
         Uri     = $Uri
         Headers = $headers
+        Method  = $Method
+    }
+    if ($Body) {
+        $invokeArgs.ContentType = "application/json; charset=utf-8"
+        $invokeArgs.Body = $Body | ConvertTo-Json -Compress
     }
     $proxyUri = Get-GitHubProxyUri $Uri
     if ($null -ne $proxyUri) {
@@ -290,6 +295,14 @@ $script:GitHubProxy = if ($yun123Config.ContainsKey("github_proxy")) {
 } else {
     ""
 }
+if ([string]::IsNullOrWhiteSpace($GitHubToken)) {
+    throw "Set github_token in the 123 Cloud config with repository Variables and Actions write permissions."
+}
+$actionsUrl = "https://api.github.com/repos/$Repository/actions"
+$variableUrl = "$actionsUrl/variables/DOWNLOADS_JSON"
+Write-Step "Check GitHub repository variable access"
+Invoke-GitHubApi $variableUrl | Out-Null
+
 $scriptRoot = Split-Path -Parent $PSCommandPath
 $publishScriptPath = Join-Path $scriptRoot "publish_to_123yun.ps1"
 if (-not (Test-Path -LiteralPath $publishScriptPath -PathType Leaf)) {
@@ -364,3 +377,14 @@ $downloadsJson = $downloads | ConvertTo-Json -Depth 4
 
 Write-Host "Pages downloads metadata: $pagesDownloadsFullPath"
 Write-Host "123 Cloud share URL: $($uploadMetadata.shareUrl)"
+
+& (Join-Path $scriptRoot "get_123yun_direct_link.ps1") -ConfigPath $ConfigPath -PagesDownloadsPath $pagesDownloadsFullPath
+$metadata = Get-Content -LiteralPath $pagesDownloadsFullPath -Raw
+& (Join-Path $scriptRoot "validate_downloads.ps1") -Json $metadata
+
+Write-Step "Update GitHub repository variable DOWNLOADS_JSON"
+Invoke-GitHubApi $variableUrl -Method PATCH -Body @{ name = "DOWNLOADS_JSON"; value = $metadata } | Out-Null
+
+Write-Step "Dispatch GitHub Pages on master"
+Invoke-GitHubApi "$actionsUrl/workflows/pages.yml/dispatches" -Method POST -Body @{ ref = "master" } | Out-Null
+Write-Host "Deployment requested: https://github.com/$Repository/actions/workflows/pages.yml"

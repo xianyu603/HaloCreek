@@ -10,6 +10,7 @@ on:
       - "pages/**"
       - "scripts/install.ps1"
       - "scripts/install_cn.ps1"
+      - "scripts/validate_downloads.ps1"
 
 permissions:
   contents: read
@@ -42,6 +43,14 @@ jobs:
           cp -R pages/. _site/
           cp scripts/install.ps1 _site/install.ps1
           cp scripts/install_cn.ps1 _site/install_cn.ps1
+
+      - name: Generate downloads.json from repository variable
+        shell: pwsh
+        env:
+          DOWNLOADS_JSON: ${{ vars.DOWNLOADS_JSON }}
+        run: |
+          ./scripts/validate_downloads.ps1 -Json $env:DOWNLOADS_JSON
+          Set-Content -LiteralPath _site/downloads.json -Value $env:DOWNLOADS_JSON -Encoding utf8NoBOM
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5

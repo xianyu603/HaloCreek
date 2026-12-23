@@ -2,7 +2,7 @@
 param(
     [string]$ConfigPath = "..\123yun.txt",
 
-    [string]$PagesDownloadsPath = "pages/downloads.json",
+    [string]$PagesDownloadsPath = ".HaloCreek/latest-offline-release/downloads.json",
 
     [long]$FolderID = 0,
 
@@ -205,10 +205,10 @@ if ($FileID -le 0) {
     $FileID = Get-LongProperty $downloads "yun123PackageFileId"
 }
 if ($FolderID -le 0) {
-    throw "FolderID is required. Pass -FolderID or run the upload script first so pages/downloads.json contains yun123FolderId."
+    throw "FolderID is required. Pass -FolderID or run the upload script first so $pagesDownloadsFullPath contains yun123FolderId."
 }
 if ($FileID -le 0) {
-    throw "FileID is required. Pass -FileID or run the upload script first so pages/downloads.json contains yun123PackageFileId."
+    throw "FileID is required. Pass -FileID or run the upload script first so $pagesDownloadsFullPath contains yun123PackageFileId."
 }
 
 $config = Read-123YunConfig $ConfigPath
