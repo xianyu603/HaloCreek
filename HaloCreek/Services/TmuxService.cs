@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using HaloCreek.Infrastructure;
 using HaloCreek.Logging;
@@ -13,7 +12,6 @@ namespace HaloCreek.Services
 {
     public sealed class TmuxService : IDisposable
     {
-        private static readonly TimeSpan SendKeysEnterDelay = TimeSpan.FromMilliseconds(100);
         private const string LogCategory = "Tmux";
         private const string PsmuxExecutableName = "psmux";
         private const string PsmuxAttachScriptRelativePath = @"scripts\psmux_attach.bat";
@@ -182,24 +180,44 @@ namespace HaloCreek.Services
             string message)
         {
             var targetPane = identifier + ":0.0";
-            var normalizedMsg = message.Replace("\r\n", "\r").Replace('\n', '\r');
-            /*
-             psmux literal send truncates at LF in this path; 
-             CR reaches Codex as Enter and is handled by Codex paste-burst as multiline paste.
-            */
-            for (var offset = 0; offset < normalizedMsg.Length; offset += SendKeysChunkLength)
+            // psmux truncates literal LF. Ctrl+J inserts a newline even after
+            // one character, where Codex can interpret CR as a submission.
+            var lines = message.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            for (var index = 0; index < lines.Length; index++)
             {
-                var chunkLength = Math.Min(SendKeysChunkLength, normalizedMsg.Length - offset);
-                RunMuxCommand(
-                    new[] { "send-keys", "-l", "-t", targetPane, normalizedMsg.Substring(offset, chunkLength) },
-                    "send literal keys to psmux session");
+                if (index > 0)
+                {
+                    RunMuxCommand(new[] { "send-keys", "-t", targetPane, "C-j" }, "insert newline");
+                }
+
+                var line = lines[index];
+                for (var offset = 0; offset < line.Length;)
+                {
+                    var length = Math.Min(SendKeysChunkLength, line.Length - offset);
+                    if (offset + length < line.Length && char.IsHighSurrogate(line[offset + length - 1]))
+                    {
+                        length--;
+                    }
+
+                    // psmux 3.3.6 drops even literal arguments starting with '-'.
+                    // Prefix those with Ctrl+E (move to end of line).
+                    var chunk = line.Substring(offset, length);
+                    if (chunk.StartsWith('-'))
+                    {
+                        chunk = "\u0005" + chunk;
+                    }
+
+                    RunMuxCommand(
+                        new[] { "send-keys", "-l", "-t", targetPane, chunk },
+                        "send literal keys to psmux session");
+                    offset += length;
+                }
             }
 
-            Thread.Sleep(SendKeysEnterDelay); // 立刻enter会被吞 可能是codex cli自己的死区
-
+            // Ctrl+E ends Codex's paste burst before Enter in the same input stream.
             RunMuxCommand(
-                new[] { "send-keys", "-t", targetPane, "Enter" },
-                "send enter key to psmux session");
+                new[] { "send-keys", "-t", targetPane, "C-e", "Enter" },
+                "submit message to Codex");
 
             Log.Info(
                 LogCategory,

@@ -56,13 +56,24 @@ namespace HaloCreek.Services.SessionKeepAlive
                 return SessionKeepAliveStatus.Dead;
             }
 
+            if (exitCode != 0)
+            {
+                return SessionKeepAliveStatus.Other;
+            }
+
+            var lines = output.Replace("\0", string.Empty).Split('\n');
+            // Codex 0.180 bolds just the composer chevron. History is dim and
+            // menu selections use reverse video. A wrapped draft or footer
+            // can push the composer above the last five rows.
+            if (lines.Any(line => line.StartsWith("\x1B[0;1m›\x1B[0m", StringComparison.Ordinal)))
+            {
+                return SessionKeepAliveStatus.HasInputPane;
+            }
+
+            // Older Codex versions draw the composer with a background.
             var hasPromptPattern = false;
             var hasBackgroundWithoutPromptPattern = false;
-
-            foreach (var line in (output ?? string.Empty)
-                .Replace("\0", string.Empty, StringComparison.Ordinal)
-                .Split('\n')
-                .TakeLast(DefaultInputPaneDetectionLineCount))
+            foreach (var line in lines.TakeLast(DefaultInputPaneDetectionLineCount))
             {
                 switch (ClassifyInputPanePattern(line))
                 {
