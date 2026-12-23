@@ -629,10 +629,12 @@ namespace HaloCreek.Infrastructure
             }
 
             var normalizedTarget = NormalizeExternalShellPath(target);
-            var shellTarget = TrimAfterLastPathExtension(normalizedTarget);
-            if (TryParseMarkdownFileLineTarget(normalizedTarget, out var fileLineTarget))
+            var hasLine = TryParseMarkdownFileLineTarget(normalizedTarget, out var fileLineTarget);
+            var shellTarget = Path.GetFullPath(
+                TrimAfterLastPathExtension(hasLine ? fileLineTarget.Path : normalizedTarget),
+                WorkspaceRuntime.Current.WorkspacePath);
+            if (hasLine)
             {
-                shellTarget = TrimAfterLastPathExtension(fileLineTarget.Path);
                 var editorPath = QueryDefaultExecutableForPath(shellTarget);
                 if (editorPath is not null
                     && WorkspaceRuntime.Current.EffectiveConfig.MarkdownLineJumpCommands.TryGetValue(
@@ -652,7 +654,7 @@ namespace HaloCreek.Infrastructure
 
             using var fileProcess = Process.Start(new ProcessStartInfo
             {
-                FileName = Path.GetFullPath(shellTarget),
+                FileName = shellTarget,
                 UseShellExecute = true,
             });
         }
@@ -793,7 +795,7 @@ namespace HaloCreek.Infrastructure
             MarkdownFileLineTarget target)
         {
             return argument
-                .Replace("{Path}", Path.GetFullPath(target.Path), StringComparison.Ordinal)
+                .Replace("{Path}", target.Path, StringComparison.Ordinal)
                 .Replace("{Line}", target.Line.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         }
 
